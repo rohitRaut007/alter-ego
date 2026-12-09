@@ -37,6 +37,9 @@ jobs:
     env:
       DJANGO_SECRET_KEY: ci-only-not-a-secret-0123456789abcdef
       DJANGO_DEBUG: "false"
+      # Required config. The same throwaway test key as pytest.ini (id "test"; some tests assert
+      # the id). 32 bytes, base64. Not a secret.
+      FIELD_ENCRYPTION_KEYS: test:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
       DATABASE_URL: postgres://alterego:alterego@localhost:5432/alterego
       AUTH_THROTTLE_RATE: 1000/min
     defaults:
