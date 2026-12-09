@@ -12,6 +12,13 @@ erDiagram
   INTERVIEW ||--o| PROTOCOL : produces
   PROTOCOL ||--o{ PROTOCOL_SECTION : has
   PROTOCOL ||--o{ PROTOCOL_REVIEW : reviewed_by
+  USER ||--o{ GOAL : owns
+  PROTOCOL ||--o| GOAL : drives
+  GOAL ||--o{ GOAL_VERSION : revised_as
+  GOAL_VERSION ||--o| CALIBRATION : estimated_by
+  GOAL ||--o{ CARD : has
+  CARD ||--o{ CARD_TURN : contains
+  GOAL ||--o{ PLAN_VERSION : planned_as
   PROTOCOL ||--o{ SPRINT : plans
   SPRINT ||--o{ TASK : contains
   PROTOCOL ||--o{ TRAIT : defines
@@ -47,6 +54,12 @@ erDiagram
 | protocol | `protocol` | user, interview, version, schema_version, status (`generating`,`ready`,`failed`), prompt_version, model, accuracy_rating, `json` (validated, full) |
 | protocol | `protocol_section` | protocol, key (`identity`,`character`,`knowledge`,`mission`,`daily_os`,`presence`,`legacy`,`checklist`,`sprint`), content jsonb, revision, generated_at |
 | protocol | `protocol_review` | protocol, reviewer, accuracy 1-5, flags[], notes. Internal queue for first 500 |
+| goals | `goal` | user, protocol (one-to-one, cascades, so a protocol reset or account deletion removes the goal and all below it). Holds no content |
+| goals | `goal_version` | goal, version, schema_version, data `enc` (a `GoalModelV1`), reason (token). Append-only; highest version is current. Unique(goal, version) |
+| goals | `card` | goal, key (`goal`,`reality`,`tradeoffs`,`plan`,`daily_os`,`knowledge`,`character`,`identity`,`legacy`,`presence`; validated in code), state (`locked`,`needs_input`,`calibrating`,`active`,`needs_review`), reason (token), slots `enc` (engine slot state). Unique(goal, key). State is stored because a card never returns to `locked` once opened |
+| goals | `card_turn` | card, idx, slot, is_followup, question `enc`, options `enc`, answer `enc` (`{text, choices, skip}`), answered_at, prompt_version, model. Unique(card, idx); at most one unanswered turn per card; answer and answered_at are set together |
+| goals | `calibration` | goal_version (one-to-one), effort_low_h, effort_likely_h, effort_high_h (0 < low <= likely <= high), status (`feasible`,`stretch`,`tradeoff`), feasibility jsonb (numbers only), prompt_version, model. Feasibility is recomputed in code as adherence moves; this is the snapshot taken with the estimate |
+| goals | `plan_version` | goal, version, schema_version, goal_version, window_start_day (1 for the first plan), plan `enc` (a `PlanV1`), attempts (1, or 2 after a structured retry), prompt_version, model. Append-only, valid plans only: a build that fails twice is recorded on the plan card as `needs_review` / `plan_failed`, so no row holds a rejected plan |
 | daily_os | `sprint` | protocol, starts_on, ends_on, goals jsonb |
 | daily_os | `task` | sprint, `layer`, title, detail, block, minutes, due_date, recurrence, source (`checklist30`,`sprint90`,`mentor`), done_at |
 | daily_os | `daily_reflection` | user, date, answers `enc` (3 questions), rating |

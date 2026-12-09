@@ -12,6 +12,40 @@ def _iso(v: Any) -> Any:
     return v.isoformat() if isinstance(v, datetime) or hasattr(v, "isoformat") else v
 
 
+def _export_goals(user) -> list[dict[str, Any]]:
+    """Goals with their versions, cards, answers, calibrations and plans, decrypted."""
+    from goals.models import Goal
+
+    goals = Goal.objects.filter(user=user).prefetch_related(
+        "versions__calibration", "cards__turns", "plans"
+    )
+    out = []
+    for g in goals:
+        calibrations = []
+        for v in g.versions.all():
+            c = getattr(v, "calibration", None)
+            if c is not None:
+                calibrations.append({
+                    "goal_version": v.version, "effort_low_h": c.effort_low_h,
+                    "effort_likely_h": c.effort_likely_h, "effort_high_h": c.effort_high_h,
+                    "status": c.status, "feasibility": c.feasibility,
+                    "created_at": _iso(c.created_at),
+                })
+        out.append({
+            "id": str(g.id), "created_at": _iso(g.created_at),
+            "versions": [{"version": v.version, "data": v.data, "reason": v.reason,
+                          "created_at": _iso(v.created_at)} for v in g.versions.all()],
+            "cards": [{"key": c.key, "state": c.state, "slots": c.slots,
+                       "turns": [{"slot": t.slot, "question": t.question, "answer": t.answer,
+                                  "answered_at": _iso(t.answered_at)} for t in c.turns.all()]}
+                      for c in g.cards.all()],
+            "calibrations": calibrations,
+            "plans": [{"version": p.version, "window_start_day": p.window_start_day,
+                       "plan": p.plan, "created_at": _iso(p.created_at)} for p in g.plans.all()],
+        })
+    return out
+
+
 def export_user_data(user) -> dict[str, Any]:
     """Everything we hold for the user, decrypted, as plain JSON-serialisable data."""
     from calendars.models import CalendarEvent, CalendarLink
@@ -58,6 +92,7 @@ def export_user_data(user) -> dict[str, Any]:
                       "at": _iso(c.created_at)} for c in user.consents.all()],
         "interviews": interviews,
         "protocols": protocols,
+        "goals": _export_goals(user),
         "tasks": [{"title": t.title, "detail": t.detail, "layer": t.layer, "source": t.source,
                    "due_date": _iso(t.due_date), "done_at": _iso(t.done_at)}
                   for t in Task.objects.filter(user=user)],
