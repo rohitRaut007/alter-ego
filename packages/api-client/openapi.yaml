@@ -2193,6 +2193,17 @@ components:
       required:
       - me
       - safety
+    IfThen:
+      type: object
+      description: 'An implementation intention: when the cue happens, do the action.'
+      properties:
+        if_cue:
+          type: string
+        then_action:
+          type: string
+      required:
+      - if_cue
+      - then_action
     InterviewStep:
       type: object
       properties:
@@ -3808,6 +3819,22 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        milestone_id:
+          type: string
+          readOnly: true
+        fallback:
+          type: string
+          readOnly: true
+          nullable: true
+        fallback_minutes:
+          type: integer
+          readOnly: true
+          nullable: true
+        if_then:
+          allOf:
+          - $ref: '#/components/schemas/IfThen'
+          readOnly: true
+          nullable: true
         done:
           type: boolean
           readOnly: true
@@ -3823,8 +3850,12 @@ components:
       - done_at
       - due_date
       - due_day
+      - fallback
+      - fallback_minutes
       - id
+      - if_then
       - layer
+      - milestone_id
       - minutes
       - priority
       - source

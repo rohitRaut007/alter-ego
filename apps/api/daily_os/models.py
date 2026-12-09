@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.utils.timezone import now
 
 from core.crypto import EncryptedJSONField, EncryptedTextField
+from protocol.schema.v2 import FALLBACK_MAX_MINUTES
 
 USER = settings.AUTH_USER_MODEL
 
@@ -55,6 +56,12 @@ class Task(models.Model):
     trait = models.ForeignKey(
         "character.Trait", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
+    # Plan fields from protocol schema 2.0.0 (ADR 0010). All optional: user, mentor and
+    # upgraded 1.0.0 tasks carry none of them.
+    milestone_id = models.CharField(max_length=32, blank=True, default="")  # id in the document
+    fallback = EncryptedTextField(null=True, blank=True)  # the 15-minute version of the task
+    fallback_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
+    if_then = EncryptedJSONField(null=True, blank=True)  # {"if_cue", "then_action"}
     done_at = models.DateTimeField(null=True, blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
 
@@ -63,7 +70,12 @@ class Task(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["protocol", "source", "source_id"], name="uniq_task_source"
-            )
+            ),
+            models.CheckConstraint(
+                condition=Q(fallback_minutes__isnull=True)
+                | Q(fallback_minutes__gte=1, fallback_minutes__lte=FALLBACK_MAX_MINUTES),
+                name="task_fallback_minutes_range",
+            ),
         ]
         indexes = [models.Index(fields=["user", "due_date"])]
 

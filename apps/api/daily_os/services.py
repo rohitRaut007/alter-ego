@@ -141,6 +141,12 @@ def sync_protocol(protocol: Protocol) -> Sprint:
                 "week_index": t["week_index"],
                 "block": classify_block(t["layer"], t["minutes"], t["title"]),
                 "trait": trait,
+                # Schema 2.0.0 plan fields. The document leaves unset ones out, so a rebuild that
+                # drops a fallback clears it here too.
+                "milestone_id": t.get("milestone_id") or "",
+                "fallback": t.get("fallback"),
+                "fallback_minutes": t.get("fallback_minutes"),
+                "if_then": t.get("if_then"),
                 "archived_at": None,
             },
         )

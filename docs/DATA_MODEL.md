@@ -61,7 +61,7 @@ erDiagram
 | goals | `calibration` | goal_version (one-to-one), effort_low_h, effort_likely_h, effort_high_h (0 < low <= likely <= high), status (`feasible`,`stretch`,`tradeoff`), feasibility jsonb (numbers only), prompt_version, model. Feasibility is recomputed in code as adherence moves; this is the snapshot taken with the estimate |
 | goals | `plan_version` | goal, version, schema_version, goal_version, window_start_day (1 for the first plan), plan `enc` (a `PlanV1`), attempts (1, or 2 after a structured retry), prompt_version, model. Append-only, valid plans only: a build that fails twice is recorded on the plan card as `needs_review` / `plan_failed`, so no row holds a rejected plan |
 | daily_os | `sprint` | protocol, starts_on, ends_on, goals jsonb |
-| daily_os | `task` | sprint, `layer`, title, detail, block, minutes, due_date, recurrence, source (`checklist30`,`sprint90`,`mentor`), done_at |
+| daily_os | `task` | sprint, `layer`, title, detail, block, minutes, due_date, recurrence, source (`checklist30`,`sprint90`,`mentor`), done_at. Plan fields (schema 2.0.0, all optional): milestone_id (id inside the protocol document, like `source_id`), fallback `enc`, fallback_minutes (1 to 15), if_then `enc` (`{if_cue, then_action}`). Milestones stay in the `sprint_90` section; the task's `milestone_id` points at one |
 | daily_os | `daily_reflection` | user, date, answers `enc` (3 questions), rating |
 | daily_os | `deep_work_session` | user, task?, started_at, ended_at, planned_min |
 | daily_os | `weekly_ritual` | user, week_start, output_summary `enc`, completed_at |

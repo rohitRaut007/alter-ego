@@ -9,16 +9,29 @@ LAYERS = ["identity", "character", "knowledge", "mission", "daily_os", "presence
 TONES = ["start", "push", "balanced", "steady"]
 
 
+class IfThenSerializer(serializers.Serializer):
+    """An implementation intention: when the cue happens, do the action."""
+
+    if_cue = serializers.CharField()
+    then_action = serializers.CharField()
+
+
 class TaskSerializer(serializers.ModelSerializer):
     done = serializers.BooleanField(read_only=True)
     layer = serializers.ChoiceField(choices=LAYERS, read_only=True)
     trait_id = serializers.UUIDField(read_only=True, allow_null=True)
+    # Plan fields (schema 2.0.0). Null or empty on tasks that did not come from a plan.
+    milestone_id = serializers.CharField(read_only=True, allow_blank=True)
+    fallback = serializers.CharField(read_only=True, allow_null=True)
+    fallback_minutes = serializers.IntegerField(read_only=True, allow_null=True)
+    if_then = IfThenSerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = Task
         fields = [
             "id", "source", "layer", "block", "title", "detail", "minutes", "priority", "due_day",
-            "due_date", "week_index", "trait_id", "done", "done_at",
+            "due_date", "week_index", "trait_id", "milestone_id", "fallback", "fallback_minutes",
+            "if_then", "done", "done_at",
         ]
         read_only_fields = fields
 

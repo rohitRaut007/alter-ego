@@ -94,7 +94,9 @@ def export_user_data(user) -> dict[str, Any]:
         "protocols": protocols,
         "goals": _export_goals(user),
         "tasks": [{"title": t.title, "detail": t.detail, "layer": t.layer, "source": t.source,
-                   "due_date": _iso(t.due_date), "done_at": _iso(t.done_at)}
+                   "due_date": _iso(t.due_date), "done_at": _iso(t.done_at),
+                   "fallback": t.fallback, "fallback_minutes": t.fallback_minutes,
+                   "if_then": t.if_then, "milestone_id": t.milestone_id}
                   for t in Task.objects.filter(user=user)],
         "traits": [{"name": t.name, "statement": t.statement, "rationale": t.rationale,
                     "ratings": [{"day": r.day_offset, "score": r.score, "note": r.note}

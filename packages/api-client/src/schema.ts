@@ -1234,6 +1234,11 @@ export interface components {
             me: components["schemas"]["Me"] | null;
             safety: components["schemas"]["SafetyNotice"] | null;
         };
+        /** @description An implementation intention: when the cue happens, do the action. */
+        IfThen: {
+            if_cue: string;
+            then_action: string;
+        };
         InterviewStep: {
             /** Format: uuid */
             interview_id: string;
@@ -1856,6 +1861,10 @@ export interface components {
             readonly week_index: number | null;
             /** Format: uuid */
             readonly trait_id: string | null;
+            readonly milestone_id: string;
+            readonly fallback: string | null;
+            readonly fallback_minutes: number | null;
+            readonly if_then: components["schemas"]["IfThen"] | null;
             readonly done: boolean;
             /** Format: date-time */
             readonly done_at: string | null;

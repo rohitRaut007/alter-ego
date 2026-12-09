@@ -78,7 +78,7 @@ Entitlement `daily_os` gates `/daily/*`, `/sprints/*`, `/tasks*`, `/reflections`
 |---|---|---|
 | GET | `/daily/brief?date=` | Tone, headline, factual week insight, focus tasks, practices, schedule, deep work minutes, ritual state |
 | GET | `/sprints/current` | Weeks with tasks and progress, 30-day checklist, day number |
-| GET | `/tasks?from=&to=&layer=&done=` | Active tasks |
+| GET | `/tasks?from=&to=&layer=&done=` | Active tasks. Each task carries the plan fields from schema 2.0.0: `milestone_id` (`""` when none), `fallback` and `fallback_minutes` (the 15-minute version; at most 15), and `if_then` (`{if_cue, then_action}`). All are empty (`""` or `null`) on tasks that did not come from a plan, such as user and mentor tasks |
 | PATCH | `/tasks/{id}` | `{done}`; idempotent |
 | POST | `/practices/{id}/logs` | `{date?, done}`; today or yesterday only |
 | GET | `/traits` | Practices with streak, 14-day history, ratings, `rating_due_offset`, monthly reflection state |
