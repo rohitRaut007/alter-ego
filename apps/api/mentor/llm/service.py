@@ -1,4 +1,5 @@
 import json
+import logging
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -7,7 +8,11 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
-from .base import BudgetExceeded, LLMClient, LLMResult
+from .base import BudgetExceeded, LLMClient, LLMConfigError, LLMError, LLMResult, Tier
+from .config import LLMConfig, models_for
+from .registry import build_client
+
+log = logging.getLogger("mentor.llm")
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
@@ -38,6 +43,23 @@ PROMPT_VERSIONS: dict[str, str] = {
 }
 
 
+# Which model class a task needs. Configuration maps a tier to a model id (LLM_MODEL_FAST,
+# LLM_MODEL_STRONG), so a task never names a model and a provider switch never edits this table.
+# Starting assumptions: strong where the answer is long, structured or the product itself;
+# fast where it is short, per-turn or latency sensitive. Tune against real output.
+TASK_TIERS: dict[str, Tier] = {
+    "interview_turn": "fast",
+    "protocol_section": "strong",
+    "protocol_section_revise": "strong",
+    "mentor_reply": "strong",
+    "memory_extract": "fast",
+    "thread_summary": "fast",
+    "proactive_nudge": "fast",
+    "weekly_challenges": "fast",
+    "knowledge_advisor": "fast",
+}
+
+
 @lru_cache(maxsize=None)
 def load_prompt(task: str, version: str) -> str:
     path = PROMPTS_DIR / task / f"{version}.md"
@@ -56,28 +78,48 @@ class RunResult:
 
 
 class LLMService:
-    """Versioned prompts, token budgets and per-user cost logging around a provider client."""
+    """Versioned prompts, budgets, tiers and per-user cost logging around a provider client."""
 
     def __init__(self, client: LLMClient) -> None:
         self.client = client
 
-    def run_json(self, *, user, task: str, payload: dict[str, Any]) -> RunResult:
-        from mentor.models import LLMUsage
-
+    def _prepare(self, task: str, payload: dict[str, Any]) -> tuple[str, str, int, int]:
+        """The prompt, its version, the output budget and the estimated input size. Enforces the
+        input budget before any call, so an oversized request never reaches the provider."""
         version = PROMPT_VERSIONS[task]
         system = load_prompt(task, version)
         max_in, max_out = TASK_BUDGETS[task]
         estimated = estimate_tokens(system) + estimate_tokens(json.dumps(payload))
         if estimated > max_in:
             raise BudgetExceeded(f"{task}: ~{estimated} input tokens exceeds budget {max_in}")
+        return system, version, max_out, estimated
 
-        result: LLMResult = self.client.complete_json(
-            task=task,
-            prompt_version=version,
-            system=system,
-            payload=payload,
-            max_output_tokens=max_out,
+    @staticmethod
+    def _log_failure(task: str, tier: str, exc: LLMError) -> None:
+        # Class and status only. Neither the prompt nor the provider's reply is ever logged.
+        log.warning(
+            "llm call failed",
+            extra={"event": "llm.failed", "task": task, "tier": tier,
+                   "error": type(exc).__name__, "status": getattr(exc, "status", None)},
         )
+
+    def run_json(self, *, user, task: str, payload: dict[str, Any]) -> RunResult:
+        from mentor.models import LLMUsage
+
+        tier = TASK_TIERS[task]
+        system, version, max_out, _ = self._prepare(task, payload)
+        try:
+            result: LLMResult = self.client.complete_json(
+                task=task,
+                tier=tier,
+                prompt_version=version,
+                system=system,
+                payload=payload,
+                max_output_tokens=max_out,
+            )
+        except LLMError as exc:
+            self._log_failure(task, tier, exc)
+            raise
         LLMUsage.objects.create(
             user=user,
             task=task,
@@ -89,37 +131,65 @@ class LLMService:
         )
         return RunResult(data=result.data, model=result.model, prompt_version=version)
 
-
     def stream_text(self, *, user, task: str, payload: dict[str, Any]):
-        """Yield text chunks for a task, then log usage. Budget is enforced before the call."""
+        """Yield text chunks for a task, then log usage. Budget is enforced before the call.
+
+        Usage is what the provider reported when the stream carries it, else an estimate.
+        """
         from mentor.models import LLMUsage
 
-        version = PROMPT_VERSIONS[task]
-        system = load_prompt(task, version)
-        max_in, max_out = TASK_BUDGETS[task]
-        estimated = estimate_tokens(system) + estimate_tokens(json.dumps(payload))
-        if estimated > max_in:
-            raise BudgetExceeded(f"{task}: ~{estimated} input tokens exceeds budget {max_in}")
-
-        produced = 0
-        for chunk in self.client.stream_text(
-            task=task, prompt_version=version, system=system, payload=payload,
+        tier = TASK_TIERS[task]
+        system, version, max_out, estimated = self._prepare(task, payload)
+        stream = self.client.stream_text(
+            task=task, tier=tier, prompt_version=version, system=system, payload=payload,
             max_output_tokens=max_out,
-        ):
-            produced += len(chunk)
-            yield chunk
+        )
+        produced = 0
+        try:
+            for chunk in stream:
+                produced += len(chunk)
+                yield chunk
+        except LLMError as exc:
+            self._log_failure(task, tier, exc)
+            raise
+        reported = getattr(stream, "usage", None)
         LLMUsage.objects.create(
-            user=user, task=task, model=self.client.model_name, prompt_version=version,
-            input_tokens=estimated, output_tokens=max(1, produced // 4),
+            user=user,
+            task=task,
+            model=getattr(stream, "model", None) or getattr(self.client, "model_name", "unknown"),
+            prompt_version=version,
+            input_tokens=reported.input_tokens if reported else estimated,
+            output_tokens=reported.output_tokens if reported else max(1, produced // 4),
+            cached_tokens=reported.cached_tokens if reported else 0,
         )
 
 
+def _config_from_settings() -> LLMConfig:
+    return LLMConfig(
+        provider=settings.LLM_PROVIDER,
+        api_key=settings.LLM_API_KEY,
+        models=models_for(settings.LLM_MODEL_FAST, settings.LLM_MODEL_STRONG),
+        base_url=settings.LLM_BASE_URL,
+        timeout_seconds=settings.LLM_TIMEOUT_SECONDS,
+        max_retries=settings.LLM_MAX_RETRIES,
+        reasoning_effort=settings.LLM_REASONING_EFFORT,
+        output_headroom_tokens=settings.LLM_OUTPUT_HEADROOM_TOKENS,
+    )
+
+
+@lru_cache(maxsize=4)
+def _client_for(config: LLMConfig) -> LLMClient:
+    """One SDK client per configuration, so requests share a connection pool instead of opening
+    a new one each time. Keyed by the config, so changed settings build a new client."""
+    return build_client(config)
+
+
 def get_llm_service() -> LLMService:
-    provider = settings.LLM_PROVIDER
-    if provider == "fake":
+    if settings.LLM_PROVIDER == "fake":
         from .fake import FakeLLM
 
         return LLMService(FakeLLM(delay_ms=settings.FAKE_LLM_DELAY_MS))
-    raise ImproperlyConfigured(
-        f"LLM_PROVIDER={provider!r} is not available yet. Only 'fake' is implemented in Phase 2."
-    )
+    try:
+        return LLMService(_client_for(_config_from_settings()))
+    except LLMConfigError as exc:
+        raise ImproperlyConfigured(str(exc)) from exc

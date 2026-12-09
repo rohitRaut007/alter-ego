@@ -141,9 +141,17 @@ SPECTACULAR_SETTINGS = {
 CORS_ALLOWED_ORIGINS = env.cors_origins
 
 FIELD_ENCRYPTION_KEYS = env.encryption_keys
+# Provider-neutral LLM settings (ADR 0012). Model ids are configuration, never hardcoded.
 LLM_PROVIDER = env.llm_provider
+LLM_API_KEY = env.llm_api_key.get_secret_value()
+LLM_MODEL_FAST = env.llm_model_fast
+LLM_MODEL_STRONG = env.llm_model_strong
+LLM_BASE_URL = env.llm_base_url
+LLM_TIMEOUT_SECONDS = env.llm_timeout_seconds
+LLM_MAX_RETRIES = env.llm_max_retries
+LLM_REASONING_EFFORT = env.llm_reasoning_effort
+LLM_OUTPUT_HEADROOM_TOKENS = env.llm_output_headroom_tokens
 FAKE_LLM_DELAY_MS = env.fake_llm_delay_ms
-ANTHROPIC_MODEL = env.anthropic_model  # read by the real provider; never hardcoded
 SSE_POLL_SECONDS = env.sse_poll_seconds
 MENTOR_PERSONA_NAME = env.mentor_persona_name
 ALPHA_GRANT_FULL = env.alpha_grant_full

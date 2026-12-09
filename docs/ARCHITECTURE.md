@@ -27,7 +27,7 @@ flowchart LR
   RD --> CW[Celery workers<br/>protocol generation, summaries,<br/>proactive jobs]
   CW --> LLM
   DRF --> SAFE --> LLM
-  LLM --> ANT[Anthropic API]
+  LLM --> PRV[Model provider<br/>Anthropic, Gemini, OpenAI,<br/>Groq or compatible]
   CW --> PG
   DRF --> GC[Google Calendar<br/>server OAuth]
   M -->|on device| EK[expo-calendar<br/>device calendars]
@@ -119,8 +119,8 @@ Scope: cache protocol and daily tasks; queue task completions, practice check-in
 
 ## 5. LLM service (apps/api/mentor/llm)
 
-- One interface: `generate(task, context) -> Result`, `stream(...)`. Anthropic implementation behind it; tests use a fake.
-- Model ID from `ANTHROPIC_MODEL` env. No literals in code.
+- One interface: `LLMService.run_json(...)`, `stream_text(...)` over an `LLMClient` adapter. Adapters exist per protocol family (OpenAI-compatible, Anthropic, Gemini); tests use a fake. Vendor SDKs live only in `mentor/llm/providers` (ADR 0012).
+- Tasks ask for a tier (`fast` or `strong`); `LLM_MODEL_FAST` and `LLM_MODEL_STRONG` map tiers to model ids. No model literals in code. Switching provider is changing `LLM_*` settings.
 - Prompts live in versioned files `prompts/<task>/v<N>.md`; every protocol and mentor message stores `prompt_version` and `model`.
 - Token budgets per task (input and output caps); requests over budget are trimmed by the context assembler, not by truncating mid-fact.
 - Prompt caching for the stable prefix (protocol + memory facts). Cache breakpoint placement is part of the assembler.

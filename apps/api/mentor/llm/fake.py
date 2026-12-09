@@ -255,7 +255,8 @@ class FakeLLM:
         self.delay_ms = delay_ms
 
     def complete_json(self, *, task: str, prompt_version: str, system: str,
-                      payload: dict[str, Any], max_output_tokens: int) -> LLMResult:
+                      payload: dict[str, Any], max_output_tokens: int,
+                      tier: str = "fast") -> LLMResult:
         if self.delay_ms:
             time.sleep(self.delay_ms / 1000)
         if task == "interview_turn":
@@ -273,7 +274,8 @@ class FakeLLM:
                          output_tokens=_tokens(data))
 
     def stream_text(self, *, task: str, prompt_version: str, system: str,
-                    payload: dict[str, Any], max_output_tokens: int) -> Iterator[str]:
+                    payload: dict[str, Any], max_output_tokens: int,
+                    tier: str = "fast") -> Iterator[str]:
         if task != "mentor_reply":
             raise LLMOutputError(f"FakeLLM cannot stream task {task!r}")
         words = re.findall(r"\S+\s*", mentor_reply_text(payload))
