@@ -47,7 +47,7 @@ docs/           PRD, ADRs, architecture, contracts
 - Light theme only. No dark variants.
 - All LLM calls go through `apps/api/mentor/llm` (one interface). Model ID from env, never hardcoded. Prompts are versioned files.
 - Copy never promises outcomes. Frame as system and discipline.
-- Branches `type/scope-desc`; Conventional Commits `type(scope): summary`; scopes: `web mobile api shared infra docs`. Trunk-based, PR per change.
+- Branches `type/scope-desc`; Conventional Commits `type(scope): summary`; scopes: `web mobile api shared infra docs`. PR per change. `main` is stable and release-ready; `develop` is the integration base. Branch from `develop` and open PRs into `develop`; release by PR `develop` -> `main`; hotfixes branch from `main` and are merged back into `develop` (ADR 0011).
 
 ## Secrets rule
 - Never commit `.env*` (other than `.env.example` with placeholders), keys, tokens, dumps, or credentials.
