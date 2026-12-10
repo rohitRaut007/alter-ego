@@ -1,52 +1,22 @@
 # Roadmap
 
-Baseline: team is **solo**; public launch **Q2 2027**; today is 13 Oct 2026. Success metrics from PRD §10.
+Rewritten 10 Dec 2026 for progressive onboarding (ADR 0010). Team: one full-time developer from Mon 14 Dec 2026. Success metrics from PRD §10. Milestones are named M1–M8 so they do not clash with the PRD's phase numbers.
 
-## Feasibility verdict for the Alpha window
+**Dates are proposed, pending product-owner acceptance**: Alpha with 20 users in mid-February 2027 (the previous 31 Dec 2026 gate cannot be met with the new onboarding) and public launch in Q3 2027 (the previous Q2 2027 is at risk; mobile is the long pole).
 
-PRD Alpha: Oct–Dec 2026, 200 invited users, Daily OS + Character Builder + Knowledge + Calendar. Phase 0 (interview + protocol, 20 internal users) never happened. About **11 weeks** remain.
+## Milestones
 
-**Verdict: the PRD's Alpha scope is not feasible for one person. A thin vertical slice is.**
-
-Why: onboarding→protocol alone (interview design, structured generation with validation, section reveal, revision, PDF, review queue) is a 4–5 week effort when done properly, and the PRD's own risk table makes protocol quality the make-or-break. Auth, infra, CI and the generated client take another 2 weeks. That leaves ~4 weeks for Daily OS, Character Builder and a basic mentor, with no buffer.
-
-| Cut | Reason |
-|---|---|
-| 200 users → **20 users** by 31 Dec; widen to 200 in Jan | The PRD itself wanted 20-user validation (Phase 0) before scale. Human review of first 500 protocols is a bottleneck anyway |
-| Knowledge → reading list + notes only | Retrieval, destruction tests, collision notebook, weekly recommendation are Phase 5 |
-| Calendar integration → Beta | Not needed to test whether the protocol is accurate or retained |
-| Proactive mentor engine → Beta | Alpha mentor is reactive chat with memory; Sunday ritual is a scheduled prompt, not a conversation engine |
-| Mobile → after Alpha | Web is primary; mobile (one cross-platform Expo app) needs the store-billing decision anyway (ADR 0007) |
-| Presence, Legacy, board, quarterly review → Beta | Roadmap already places them there |
-| PDF export → simple HTML-to-PDF | Polished layout later |
-
-Risks that would break even the thin slice: writing the interview/protocol prompts takes iteration time that is not engineering time; the mentor persona is undecided; safety resource list needs a human; porting legacy UI is cheaper than designing but each page still needs wiring to real data.
-
-## Timeline (weeks from 13 Oct 2026)
-
-| Phase | Weeks | Output |
-|---|---|---|
-| 1 Foundation | 1–2 (to 27 Oct) | Monorepo, Django auth, OpenAPI client, CI green, docker-compose, consent + analytics skeleton, entitlement stub |
-| 2 Onboarding + protocol | 3–6 (to 24 Nov) | Interview, async generation, section reveal, revision, PDF, review queue |
-| 3 Daily OS + Character | 7–9 (to 15 Dec) | Sprint/checklist, brief, timer, reflection, streaks, Sunday ritual |
-| 4 Mentor (basic) | 10–11 (to 31 Dec) | Streaming chat, memory v1, safety boundary. Proactive engine deferred |
-| Alpha gate | 31 Dec | 20 users, accuracy + completion measured |
-| 5 Knowledge | Jan | Full curriculum (web) |
-| 6 Mobile (Expo, iOS + Android) | Jan–Mar | Protocol, Daily OS, reminders, push, mentor, offline. One codebase, no per-platform staging |
-| 7 Calendar | Feb–Mar | Google (server OAuth), device calendars via expo-calendar |
-| 8 Later | Q2 2027 | Presence, Legacy, board, quarterly review, Notion; cohorts, voice |
-
-## Phase acceptance criteria
-
-| Phase | Done when | PRD metric tie |
-|---|---|---|
-| 1 | `docker compose up` works; register→login→`/me` through generated client on web; CI green incl. stale-client check; consent ledger and entitlement tests pass | – |
-| 2 | ≥70% of 20 test users who start the interview finish and receive a protocol; protocol validates against schema in 100% of stored outputs; ≥80% rate it accurate (4–5 of 5) | Onboarding completion >70%, accuracy >80% |
-| 3 | A user can see today's tasks tied to checklist and sprint, run a deep-work timer, complete 3-question reflection; streaks compute correctly; D7 retention measurable | D7 >60%, streak, sprint completion >50% |
-| 4 | Mentor streams with memory across sessions; distress test set always triggers redirect; no content in logs (log audit test) | NPS collection live; D30 measurable |
-| 5 | Reading list sequenced with rationale; notes and collision capture; recommendations cite curated sources | Practice/knowledge completion |
-| 6 | Offline: airplane-mode completes a task, syncs on reconnect without duplicates | D30 retention |
-| 7 | Google and device-calendar events created and updated idempotently | Task completion |
+| Milestone | Dates | Scope | Output the user can see | Done when |
+|---|---|---|---|---|
+| M1 Goal engine API | 14 Dec 2026 – 3 Jan 2027 | ADR 0010 items E part 2 (7 prompts), C (services), D (endpoints, client), F (missing sections), G (unlock days), H (zod mirrors, tests) | Every new onboarding step callable through the API and typed client, still on the fake AI | Endpoints in OpenAPI, client regenerated, tests for every rule, CI green |
+| M2 New onboarding on web | 4 – 17 Jan 2027 | Seed screen, dashboard cards, card questions, tradeoff choice, plan with milestones, fallback and if-then on Today, locked states instead of 404s; item J (delete the v1 interview and `checklist_30`) | First 10-minute task on screen about 3 minutes after sign-up | Loading, empty, success and error states on every new screen; old interview deleted |
+| M3 Real AI and quality | 18 – 31 Jan 2027 | Provider chosen, one live call per provider, golden-persona test set, prompt tuning, item I (safety screening of card text) | Real AI text, quality scored against the persona set, cost per user known | Persona scores meet the bar; card text is safety-screened |
+| M4 Alpha readiness | 1 – 14 Feb 2027 | Hosting, managed Postgres and Redis, Celery worker (move goal-engine model calls off the request), HTTPS, Sentry with scrubbing, backups, key rotation runbook, Playwright smoke tests, pages moved into features | Staging and production URLs | All five gates before real users closed (below) |
+| Alpha | 15 Feb – 7 Mar 2027 | 20 invited users | Measured results | Onboarding completion above 70%, protocol rated accurate above 80%, D7 retention measured |
+| M5 Scale and billing | Mar – Apr 2027 | 200 users, full Knowledge curriculum, prices and payments (ADR 0007) | Paid tiers live | Payments and entitlements tested end to end |
+| M6 Mobile | Apr – Jun 2027 | One Expo app for iOS and Android: protocol, Daily OS, reminders, push, mentor, offline | App in the stores | A task completed offline syncs once on reconnect |
+| M7 Google Calendar | May – Jun 2027, alongside M6 | Server-side Google OAuth replaces demo mode | Real calendar sync | Events created and updated idempotently |
+| M8 Public launch | Q3 2027 | Launch, then Presence module and cohorts | Full product | PRD launch metrics tracked |
 
 North star (trait or habit change within 30 days) is instrumented from Phase 3 (`trait_rating_submitted` at day 0, 14, 30).
 
@@ -57,12 +27,13 @@ North star (trait or habit change within 30 days) is instrumented from Phase 3 (
 4. Key backup and rotation runbook for field encryption.
 5. Privacy notice and consent text reviewed.
 
+## Risks to these dates
+- The holidays (24 Dec to 1 Jan) slow M1.
+- Prompt quality needs tuning time with a real provider, and that is not engineering time; M3 can slip if the first provider underperforms.
+- Alpha needs human input outside engineering: the crisis resource review, the privacy text, and the provider agreement.
+
 ## Status
-- **Phase 1 Foundation: done** (auth, consent ledger, entitlements, generated client, CI).
-- **Phase 2 Onboarding and protocol: built against a fake LLM.** Interview, async generation with validation and retry, SSE section reveal, per-section revision, PDF export, accuracy rating and Django-admin review queue all work end to end. Not done: a real model provider (blocked on persona and model id), the safety boundary (Phase 4), interview quality tuning against real answers, and the 20-user accuracy test, which needs the real provider.
-
-- **Phase 3 Daily OS and Character: built (web)** with the safety boundary pulled forward from Phase 4. Brief, plan, tasks, practices with streaks, deep work timer, evening reflection, Sunday ritual and trait check-ins work end to end. The brief is rule-based (no model); the mentor-written brief arrives with Phase 4.
-- **Gate still open:** a qualified human must review the crisis resource list and the classifier before any real user touches the product.
-
-- **Phase 4 Mentor: built.** Streaming chat over SSE with the safety stop, encrypted history, structured memory the user can see and delete, rolling summaries, proactive nudges (re-engagement, ritual, 30/60/90 check-ins, streak milestones) evaluated lazily or by `manage.py run_proactive`, and weekly challenges that become Daily OS tasks. Still on the fake provider; the persona name and model id are the remaining inputs.
-- **Knowledge, Legacy timeline, personality, calendar (demo mode), dashboard and settings are built** to bring the whole legacy frontend over (see MIGRATION_FROM_LEGACY.md). Google Calendar OAuth and the Presence module remain open.
+- **Phases 1–4 (old numbering): built.** Auth, consent ledger, entitlements, generated client, CI; interview, async protocol generation with validation and retry, SSE section reveal, revision, PDF, review queue; Daily OS and Character with the safety boundary; streaming mentor with memory, nudges and challenges; Knowledge, Legacy timeline, personality, calendar (demo), dashboard and settings. All on the fake provider.
+- **Protocol schema 2.0.0 and the multi-provider LLM layer (ADR 0012): built.**
+- **M1 Goal engine API: built on `feat/api-llm-task-prompts`.** The 7 prompts with deterministic fakes, services for Seed, cards, calibration, tradeoffs, plans (one structured retry, then `needs_review`) and drafts on unlock days (Character day 3, Identity day 14, Legacy day 30 on the Full tier), 7 endpoints with OpenAPI and the typed client, readers that handle missing sections, zod mirrors. Model calls run in the request until M4 moves them to Celery.
+- **Next: M2**, the new onboarding on the web, then item J.

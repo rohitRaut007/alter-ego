@@ -53,8 +53,9 @@ def build_payload(user, thread: MentorThread, message: str) -> dict[str, Any]:
         "finished": sum(1 for i in items if i.status == ReadingStatus.FINISHED),
     }
 
-    identity = sections["identity"].content
-    traits = sections["character"].content["traits"]
+    # Sections are optional (ADR 0010): a missing one contributes nothing to the context.
+    identity = sections["identity"].content if "identity" in sections else {}
+    traits = sections["character"].content["traits"] if "character" in sections else []
     try:
         personality = user.personality.scores
     except Exception:  # noqa: BLE001 - optional context
@@ -68,13 +69,13 @@ def build_payload(user, thread: MentorThread, message: str) -> dict[str, Any]:
         "persona": {"name": settings.MENTOR_PERSONA_NAME},
         "user": {
             "display_name": user.display_name,
-            "alter_ego_name": identity["alter_ego_name"],
-            "identity_statement": identity["identity_statement"],
+            "alter_ego_name": identity.get("alter_ego_name"),
+            "identity_statement": identity.get("identity_statement"),
             "timezone": user.timezone,
         },
         "protocol": {
-            "mission": sections["mission"].content["statement"],
-            "sprint_goal": sections["sprint_90"].content["goal"],
+            "mission": sections["mission"].content["statement"] if "mission" in sections else None,
+            "sprint_goal": sprint.goal,
             "traits": [{"name": t["name"], "statement": t["statement"],
                         "failure_mode": t["failure_mode"]} for t in traits],
         },

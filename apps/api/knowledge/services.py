@@ -21,6 +21,15 @@ class KnowledgeError(Exception):
     """Conflicts with current state (maps to HTTP 409)."""
 
 
+def goal_statement(protocol: Protocol, sections: dict[str, Any] | None = None) -> str:
+    """The mission statement, or the sprint goal while the mission section does not exist yet."""
+    sections = current_sections(protocol) if sections is None else sections
+    if "mission" in sections:
+        return sections["mission"].content["statement"]
+    sprint = getattr(protocol, "sprint", None)
+    return sprint.goal if sprint is not None else ""
+
+
 @transaction.atomic
 def sync_reading(protocol: Protocol) -> None:
     """Materialise the reading list. Progress and status are never overwritten."""
@@ -154,15 +163,16 @@ def roadmap(items: list[ReadingItem], focus_domains: list[str]) -> list[dict[str
 def library(user, protocol: Protocol) -> dict[str, Any]:
     items = list(active_items(user, protocol))
     note_count = KnowledgeNote.objects.filter(user=user).count()
-    section = current_sections(protocol)["knowledge"].content
-    goal = current_sections(protocol)["mission"].content["statement"]
+    sections = current_sections(protocol)
+    section = sections["knowledge"].content if "knowledge" in sections else {}
+    goal = goal_statement(protocol, sections)
     return {
         "items": items,
         "stats": stats(items, note_count),
         "recommendation": weekly_recommendation(items, goal),
         "roadmap": roadmap(items, section.get("weekly_focus_domains", [])),
-        "destruction_test_template": section["destruction_test_template"],
-        "sequencing_rationale": section["sequencing_rationale"],
+        "destruction_test_template": section.get("destruction_test_template", ""),
+        "sequencing_rationale": section.get("sequencing_rationale", ""),
     }
 
 
@@ -183,8 +193,9 @@ def ask_advisor(user, protocol: Protocol, query: str,
     """Answer from the curated set and the user's own list and notes; unknown ids are dropped."""
     llm = llm or get_llm_service()
     sections = current_sections(protocol)
-    goal = sections["mission"].content["statement"]
-    domain = (sections["knowledge"].content.get("weekly_focus_domains") or [""])[0]
+    goal = goal_statement(protocol, sections)
+    knowledge = sections["knowledge"].content if "knowledge" in sections else {}
+    domain = (knowledge.get("weekly_focus_domains") or [""])[0]
     items = list(active_items(user, protocol))
     notes = list(KnowledgeNote.objects.filter(user=user)[:12])
     owned = {i.title.lower() for i in items}

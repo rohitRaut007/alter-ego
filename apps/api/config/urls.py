@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/v1/", include("personality.urls")),
     path("api/v1/", include("calendars.urls")),
     path("api/v1/", include("dashboard.urls")),
+    path("api/v1/", include("goals.urls")),
 ]
 
 if settings.DEBUG:

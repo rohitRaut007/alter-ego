@@ -55,16 +55,22 @@ def sync_protocol(protocol: Protocol) -> Sprint:
 
     Idempotent. Completion state is never touched. Items that disappear from the protocol are
     deleted when untouched and archived when they carry history.
+
+    Sections are optional since schema 2.0.0 (ADR 0010): a section that does not exist yet is left
+    alone, so a protocol that is still building keeps whatever it already materialised.
     """
     user = protocol.user
-    sections = current_sections(protocol)
+    sections = {k: s.content for k, s in current_sections(protocol).items()}
     now = clock.now()
     starts_on = clock.local_date(user, protocol.completed_at or now)
 
-    sprint_content = sections["sprint_90"].content
-    # The sprint window is fixed by the first sync; later syncs only refresh the goal.
+    sprint_content = sections.get("sprint_90")
+    # The sprint window is fixed by the first sync (or by the Seed); later syncs only refresh the
+    # goal.
     sprint = Sprint.objects.filter(protocol=protocol).first()
     if sprint is None:
+        if sprint_content is None:
+            raise NoProtocol()
         sprint = Sprint.objects.create(
             protocol=protocol,
             user=user,
@@ -72,14 +78,25 @@ def sync_protocol(protocol: Protocol) -> Sprint:
             ends_on=starts_on + timedelta(days=SPRINT_DAYS),
             goal=sprint_content["goal"],
         )
-    else:
+    elif sprint_content is not None:
         sprint.goal = sprint_content["goal"]
         sprint.save(update_fields=["goal"])
 
-    # Traits and practices
+    # Traits and practices (only once the character section exists)
+    trait_by_source: dict[str, Trait] = {}
+    if "character" in sections:
+        trait_by_source = _sync_traits(protocol, sections["character"]["traits"], now)
+    else:
+        trait_by_source = {t.source_id: t for t in Trait.objects.filter(protocol=protocol)}
+    _sync_tasks(protocol, sprint, sections, trait_by_source, now)
+    return sprint
+
+
+def _sync_traits(protocol: Protocol, traits: list[dict[str, Any]], now) -> dict[str, Trait]:
+    user = protocol.user
     seen_traits: set[str] = set()
     trait_by_source: dict[str, Trait] = {}
-    for pos, t in enumerate(sections["character"].content["traits"]):
+    for pos, t in enumerate(traits):
         trait, _ = Trait.objects.update_or_create(
             protocol=protocol,
             source_id=t["id"],
@@ -113,14 +130,24 @@ def sync_protocol(protocol: Protocol) -> Sprint:
     Trait.objects.filter(protocol=protocol).exclude(source_id__in=seen_traits).update(
         archived_at=now
     )
+    return trait_by_source
 
-    # Tasks
+
+def _sync_tasks(protocol: Protocol, sprint: Sprint, sections: dict[str, Any],
+                trait_by_source: dict[str, Trait], now) -> None:
+    user = protocol.user
+    # A source whose section is missing is not reconciled, so its tasks are kept as they are.
     wanted: dict[tuple[str, str], dict[str, Any]] = {}
-    for t in sections["checklist_30"].content["tasks"]:
-        wanted[(TaskSource.CHECKLIST_30, t["id"])] = {**t, "week_index": None}
-    for w in sprint_content["weeks"]:
-        for t in w["tasks"]:
-            wanted[(TaskSource.SPRINT_90, t["id"])] = {**t, "week_index": w["index"]}
+    synced_sources: list[str] = []
+    if "checklist_30" in sections:
+        synced_sources.append(TaskSource.CHECKLIST_30)
+        for t in sections["checklist_30"]["tasks"]:
+            wanted[(TaskSource.CHECKLIST_30, t["id"])] = {**t, "week_index": None}
+    if "sprint_90" in sections:
+        synced_sources.append(TaskSource.SPRINT_90)
+        for w in sections["sprint_90"]["weeks"]:
+            for t in w["tasks"]:
+                wanted[(TaskSource.SPRINT_90, t["id"])] = {**t, "week_index": w["index"]}
 
     for (source, source_id), t in wanted.items():
         trait = trait_by_source.get(t.get("trait_id") or "")
@@ -150,10 +177,10 @@ def sync_protocol(protocol: Protocol) -> Sprint:
                 "archived_at": None,
             },
         )
-    # Only protocol-derived tasks are reconciled; user and mentor tasks are never removed here.
-    protocol_sources = (TaskSource.CHECKLIST_30, TaskSource.SPRINT_90)
+    # Only protocol-derived tasks are reconciled; user, mentor and seed tasks are never removed
+    # here.
     for task in Task.objects.filter(
-        protocol=protocol, archived_at__isnull=True, source__in=protocol_sources
+        protocol=protocol, archived_at__isnull=True, source__in=synced_sources
     ):
         if (task.source, task.source_id) not in wanted:
             if task.done_at is None:
@@ -161,7 +188,6 @@ def sync_protocol(protocol: Protocol) -> Sprint:
             else:
                 task.archived_at = now
                 task.save(update_fields=["archived_at"])
-    return sprint
 
 
 def classify_block(layer: str, minutes: int, title: str) -> str:
@@ -174,9 +200,14 @@ def classify_block(layer: str, minutes: int, title: str) -> str:
     return "morning"
 
 
+# A building protocol (ADR 0010) is usable as soon as the Seed has created its sprint.
+USABLE_STATUSES = (ProtocolStatus.READY, ProtocolStatus.BUILDING)
+
+
 def latest_ready_protocol(user) -> Protocol | None:
+    """The protocol the app runs on: the newest ready one, or the newest one still building."""
     return (
-        Protocol.objects.filter(user=user, status=ProtocolStatus.READY)
+        Protocol.objects.filter(user=user, status__in=USABLE_STATUSES)
         .order_by("-created_at")
         .first()
     )
@@ -321,7 +352,9 @@ def _tone_copy(tone: str, n: int, streak: int, wp: dict[str, Any]) -> tuple[str,
 def build_brief(user, sprint: Sprint, on: date) -> dict[str, Any]:
     from character.services import practices_overview, overall_practice_streak
 
-    sections = current_sections(sprint.protocol)
+    sections = {k: v.content for k, v in current_sections(sprint.protocol).items()}
+    daily = sections.get("daily_os") or {}
+    identity = sections.get("identity") or {}
     wp = week_progress(user, sprint, on)
     n = day_number(sprint, on)
     practices = practices_overview(user, sprint.protocol, on)
@@ -344,7 +377,7 @@ def build_brief(user, sprint: Sprint, on: date) -> dict[str, Any]:
     return {
         "date": on,
         "day_number": n,
-        "total_days": SPRINT_DAYS,
+        "total_days": max(1, (sprint.ends_on - sprint.starts_on).days),
         "sprint_over": on > sprint.ends_on,
         "sprint_goal": sprint.goal,
         "tone": tone,
@@ -363,13 +396,13 @@ def build_brief(user, sprint: Sprint, on: date) -> dict[str, Any]:
         "practices": [p for p in practices if p["due_today"]],
         "practice_streak": streak,
         "best_practice_streak": best,
-        "schedule": sections["daily_os"].content["schedule"],
-        "deep_work_target_minutes": sections["daily_os"].content["deep_work_minutes_per_day"],
+        "schedule": daily.get("schedule", []),
+        "deep_work_target_minutes": daily.get("deep_work_minutes_per_day", 0),
         "deep_work_minutes_today": deep_minutes,
         "reflection_done": DailyReflection.objects.filter(user=user, date=on).exists(),
         "ritual": ritual_state(user),
-        "alter_ego_name": sections["identity"].content["alter_ego_name"],
-        "identity_statement": sections["identity"].content["identity_statement"],
+        "alter_ego_name": identity.get("alter_ego_name"),
+        "identity_statement": identity.get("identity_statement"),
     }
 
 
@@ -404,7 +437,7 @@ def progress_snapshot(user, sprint: Sprint, on: date) -> dict[str, Any]:
     return {
         "date": on.isoformat(),
         "day_number": day_number(sprint, on),
-        "total_days": SPRINT_DAYS,
+        "total_days": max(1, (sprint.ends_on - sprint.starts_on).days),
         "week": wp,
         "tone": choose_tone(wp, streak, has_history),
         "insight": week_insight(wp),

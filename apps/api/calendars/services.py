@@ -40,7 +40,8 @@ def sync_week(user, days: int = 7) -> int:
     """Create events for deep work blocks and due tasks over the next `days`. Idempotent."""
     sprint = get_sprint(user)
     sections = current_sections(sprint.protocol)
-    blocks = [b for b in sections["daily_os"].content["schedule"] if b["kind"] == "deep_work"]
+    daily = sections["daily_os"].content if "daily_os" in sections else {"schedule": []}
+    blocks = [b for b in daily["schedule"] if b["kind"] == "deep_work"]
     today = clock.local_today(user)
     created = 0
     for offset in range(days):

@@ -20,6 +20,10 @@ class ChallengeError(Exception):
     """Conflicts with current state (maps to HTTP 409)."""
 
 
+def _section(sections: dict, key: str) -> dict:
+    return sections[key].content if key in sections else {}
+
+
 def ensure_weekly(user, llm: LLMService | None = None) -> list[MentorChallenge]:
     """Offer this sprint week's challenges once; return everything for the week."""
     sprint = get_sprint(user)
@@ -38,9 +42,10 @@ def ensure_weekly(user, llm: LLMService | None = None) -> list[MentorChallenge]:
         "week": wk,
         "weak_layers": weak,
         "traits": [{"name": t["name"], "failure_mode": t["failure_mode"]}
-                   for t in sections["character"].content["traits"]],
+                   for t in _section(sections, "character").get("traits", [])],
         "tone": snap["tone"],
-        "capacity_minutes": sections["daily_os"].content["deep_work_minutes_per_day"],
+        # Sections are optional (ADR 0010); 60 minutes is the default until daily_os is drafted.
+        "capacity_minutes": _section(sections, "daily_os").get("deep_work_minutes_per_day", 60),
     })
     out: list[MentorChallenge] = []
     hard = 0

@@ -48,6 +48,8 @@ class InterviewTurn(models.Model):
 
 
 class ProtocolStatus(models.TextChoices):
+    # Progressive onboarding (ADR 0010): created by the Seed, sections arrive as cards complete.
+    BUILDING = "building"
     GENERATING = "generating"
     READY = "ready"
     FAILED = "failed"

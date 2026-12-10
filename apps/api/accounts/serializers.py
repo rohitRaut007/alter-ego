@@ -88,7 +88,8 @@ class MeSerializer(serializers.ModelSerializer):
         from protocol.models import Protocol, ProtocolStatus
         from protocol.services import current_sections
 
-        p = Protocol.objects.filter(user=obj, status=ProtocolStatus.READY).order_by("-created_at").first()
+        p = (Protocol.objects.filter(user=obj, status__in=(ProtocolStatus.READY, ProtocolStatus.BUILDING))
+             .order_by("-created_at").first())
         if p is None:
             return {}
         sec = current_sections(p).get("identity")

@@ -1,6 +1,6 @@
 # ADR 0010: Progressive onboarding and the goal engine
 
-Status: Proposed · Date: 2026-10-22
+Status: Accepted · Date: 2026-10-22 · Accepted: 2026-12-10 (backend built: goal engine, prompts, services, endpoints)
 
 ## Context
 Onboarding v1 is a 15 to 25 minute interview (`interview_turn/v1`) whose length and coverage are decided by the model, followed by generation of all nine protocol sections. Nothing useful appears until both finish: `GET /dashboard` and every screen that calls `get_sprint()` return 404 until a protocol is `ready`. The whole protocol rests on what users say about themselves on Day 0, which is the least reliable data the product will ever have: people overstate their time, describe an ideal day they do not live, and give the answer that sounds right before they trust the product. The PRD names Day 14 as the drop-off point.

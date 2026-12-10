@@ -105,3 +105,21 @@ Entitlement `daily_os` gates `/daily/*`, `/sprints/*`, `/tasks*`, `/reflections`
 | Settings | `PATCH /me` (preferences), `PATCH /me/identity`, `GET /me/export`, `POST /me/reset` |
 
 Rate limit: mentor messages 30 per hour per user (`MENTOR_THROTTLE_RATE`). Entitlements: `mentor`, `knowledge`, `legacy` (Full), `calendar` (Full).
+
+## Progressive onboarding (ADR 0010) as built
+
+All under `/api/v1`, `IsAuthenticated` + the `protocol` feature. Model calls run in the request on the fake provider (Phase 1).
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `onboarding/seed` | The four Seed answers (`path`, `statement` or `direction`, `feeling`, `horizon` or `target_date`, `weekday_minutes`, `weekend_minutes`, `first_task_when`). Creates the goal, a `building` protocol, the sprint (`ends_on = start + min(90, target_day)`), a first task of at most 10 minutes due today, and all ten cards. 201 `Goal`; 409 when a goal exists or the date is out of range (14 to 730 days); 400 on shape errors |
+| GET | `goals/current` | `Goal`: Seed values, `day` (Seed day is 0), latest `feasibility` (numbers from code), `first_task`, and every card. Runs pending work lazily (calibration, plan build, drafts due today). 404 `no_goal` before the Seed |
+| GET | `goals/current/cards/{key}` | One `Card` with its open `question` (asked now if none is open) |
+| POST | `goals/current/cards/{key}/answer` | `{turn_idx, text?, choices?, skip?}`. `turn_idx` must match the open question (409 on a stale screen). 400 when the answer does not fit (empty text, a required question skipped, a disabled tradeoff option). Returns the card with its next question |
+| POST | `goals/current/cards/{key}/retry` | Only for a card in `needs_review`: rebuilds a failed plan or draft, or plans the next two weeks when the reason is `window_ending`. 409 otherwise |
+| POST | `goals/current/presence` | `{opt_in}`. Presence unlocks on opt-in or day 30, Full tier only |
+| GET | `goals/current/plan` | Current plan: milestones to the target day, strategy, assumptions, window start and end. 404 `no_plan` until built |
+
+Card `reason` tokens: `after_goal`, `after_reality`, `not_needed`, `tradeoffs`, `after_plan`, `day:<n>`, `tier`, `opt_in`, `plan_failed`, `window_ending`, `draft_failed`. A card never returns to `locked` once opened.
+
+Readers handle a protocol with missing sections: `daily/brief` returns an empty `schedule` and null `alter_ego_name` / `identity_statement` until those sections exist; Knowledge, Calendar and the mentor fall back to the sprint goal. Screens that need a section show a locked state with the card's reason instead of a 404 (web, M2).

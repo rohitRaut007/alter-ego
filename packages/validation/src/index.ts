@@ -44,3 +44,4 @@ export const featureKey = z.enum([
 ]);
 export type FeatureKey = z.infer<typeof featureKey>;
 export * from "./protocol";
+export * from "./goals";

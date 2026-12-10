@@ -123,8 +123,9 @@ class BriefSerializer(serializers.Serializer):
     deep_work_minutes_today = serializers.IntegerField()
     reflection_done = serializers.BooleanField()
     ritual = RitualStateSerializer()
-    alter_ego_name = serializers.CharField()
-    identity_statement = serializers.CharField()
+    # Null until the identity card has been drafted (ADR 0010).
+    alter_ego_name = serializers.CharField(allow_null=True)
+    identity_statement = serializers.CharField(allow_null=True)
 
 
 class SprintWeekSerializer(serializers.Serializer):

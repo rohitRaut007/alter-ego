@@ -135,6 +135,8 @@ SPECTACULAR_SETTINGS = {
         "LayerEnum": "daily_os.serializers.LAYERS",
         "ToneEnum": "daily_os.serializers.TONES",
         "HorizonEnum": "config.enums.HORIZON",
+        "GoalHorizonEnum": "goals.serializers.HORIZON_CHOICES",
+        "CardStateEnum": "goals.serializers.STATE_CHOICES",
     },
 }
 

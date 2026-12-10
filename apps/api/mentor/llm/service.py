@@ -27,6 +27,14 @@ TASK_BUDGETS: dict[str, tuple[int, int]] = {
     "proactive_nudge": (4_000, 300),
     "weekly_challenges": (6_000, 900),
     "knowledge_advisor": (12_000, 1_200),
+    # Goal engine (ADR 0010)
+    "card_turn": (6_000, 800),
+    "first_task": (4_000, 400),
+    "goal_options": (4_000, 700),
+    "effort_estimate": (6_000, 600),
+    "tradeoff_options": (5_000, 700),
+    "plan_build": (16_000, 6_000),
+    "section_draft": (16_000, 4_000),
 }
 
 # Current prompt version per task. Stored with every protocol and mentor message.
@@ -40,6 +48,13 @@ PROMPT_VERSIONS: dict[str, str] = {
     "proactive_nudge": "v1",
     "weekly_challenges": "v1",
     "knowledge_advisor": "v1",
+    "card_turn": "v1",
+    "first_task": "v1",
+    "goal_options": "v1",
+    "effort_estimate": "v1",
+    "tradeoff_options": "v1",
+    "plan_build": "v1",
+    "section_draft": "v1",
 }
 
 
@@ -57,6 +72,13 @@ TASK_TIERS: dict[str, Tier] = {
     "proactive_nudge": "fast",
     "weekly_challenges": "fast",
     "knowledge_advisor": "fast",
+    "card_turn": "fast",
+    "first_task": "fast",
+    "goal_options": "fast",
+    "effort_estimate": "strong",
+    "tradeoff_options": "fast",
+    "plan_build": "strong",
+    "section_draft": "strong",
 }
 
 

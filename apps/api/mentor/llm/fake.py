@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from .base import LLMOutputError, LLMResult
+from .fake_goals import GOAL_TASKS
 from .fake_tasks import JSON_TASKS, mentor_reply_text
 
 MODEL_NAME = "fake-llm-1"
@@ -267,6 +268,8 @@ class FakeLLM:
             data = self._revise(payload)
         elif task in JSON_TASKS:
             data = JSON_TASKS[task](payload)
+        elif task in GOAL_TASKS:
+            data = GOAL_TASKS[task](payload)
         else:
             raise LLMOutputError(f"FakeLLM does not implement task {task!r}")
         return LLMResult(data=data, model=MODEL_NAME,

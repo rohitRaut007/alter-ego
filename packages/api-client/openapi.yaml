@@ -298,6 +298,144 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeepWorkSession'
           description: ''
+  /api/v1/goals/current:
+    get:
+      operationId: goals_current_retrieve
+      description: The goal and every card. Runs any work the cards are waiting on
+        (drafts due today).
+      tags:
+      - goals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+          description: ''
+  /api/v1/goals/current/cards/{key}:
+    get:
+      operationId: goals_current_cards_retrieve
+      description: One card, with its open question (asked now if none is open).
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+        required: true
+      tags:
+      - goals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+          description: ''
+  /api/v1/goals/current/cards/{key}/answer:
+    post:
+      operationId: goals_current_cards_answer_create
+      description: Answer the card's open question. Returns the card with its next
+        question, if any.
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+        required: true
+      tags:
+      - goals
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardAnswerRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CardAnswerRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CardAnswerRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+          description: ''
+  /api/v1/goals/current/cards/{key}/retry:
+    post:
+      operationId: goals_current_cards_retry_create
+      description: |-
+        Retry a card in `needs_review`: rebuild a failed plan or draft, or plan the next two
+        weeks when the window is ending.
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+        required: true
+      tags:
+      - goals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+          description: ''
+  /api/v1/goals/current/plan:
+    get:
+      operationId: goals_current_plan_retrieve
+      description: 'The current plan: milestones to the target date and the two-week
+        task window.'
+      tags:
+      - goals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+          description: ''
+  /api/v1/goals/current/presence:
+    post:
+      operationId: goals_current_presence_create
+      description: Opt in to (or out of) the Presence card before its day-30 unlock
+        (Full tier).
+      tags:
+      - goals
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresenceOptInRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PresenceOptInRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PresenceOptInRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+          description: ''
   /api/v1/interviews:
     post:
       operationId: interviews_create
@@ -1103,6 +1241,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/Thread'
           description: ''
+  /api/v1/onboarding/seed:
+    post:
+      operationId: onboarding_seed_create
+      description: |-
+        The four Seed answers: creates the goal, a building protocol, the sprint, a first task
+        of ten minutes or less, and every card.
+      tags:
+      - onboarding
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeedRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SeedRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SeedRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+          description: ''
   /api/v1/personality:
     get:
       operationId: personality_retrieve
@@ -1756,8 +1923,10 @@ components:
           $ref: '#/components/schemas/RitualState'
         alter_ego_name:
           type: string
+          nullable: true
         identity_statement:
           type: string
+          nullable: true
       required:
       - alter_ego_name
       - best_practice_streak
@@ -1791,6 +1960,126 @@ components:
       description: |-
         * `daily` - daily
         * `weekly` - weekly
+    Card:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/KeyEnum'
+        title:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CardKindEnum'
+        state:
+          $ref: '#/components/schemas/CardStateEnum'
+        reason:
+          type: string
+        unlocks_in_days:
+          type: integer
+          nullable: true
+        est_minutes:
+          type: integer
+        progress:
+          type: number
+          format: double
+        sections:
+          type: array
+          items:
+            type: string
+        question:
+          allOf:
+          - $ref: '#/components/schemas/CardQuestion'
+          nullable: true
+      required:
+      - est_minutes
+      - key
+      - kind
+      - progress
+      - question
+      - reason
+      - sections
+      - state
+      - title
+      - unlocks_in_days
+    CardAnswerRequestRequest:
+      type: object
+      properties:
+        turn_idx:
+          type: integer
+          minimum: 0
+          description: The idx of the question being answered, so a stale screen cannot
+            answer a newer question.
+        text:
+          type: string
+          maxLength: 1200
+        choices:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+          maxItems: 12
+        skip:
+          type: boolean
+          default: false
+      required:
+      - turn_idx
+    CardKindEnum:
+      enum:
+      - questions
+      - plan
+      - draft
+      type: string
+      description: |-
+        * `questions` - questions
+        * `plan` - plan
+        * `draft` - draft
+    CardQuestion:
+      type: object
+      properties:
+        idx:
+          type: integer
+        slot:
+          type: string
+        question:
+          type: string
+        input:
+          $ref: '#/components/schemas/InputEnum'
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        allow_custom:
+          type: boolean
+        skippable:
+          type: boolean
+        placeholder:
+          type: string
+        is_followup:
+          type: boolean
+      required:
+      - allow_custom
+      - idx
+      - input
+      - is_followup
+      - options
+      - placeholder
+      - question
+      - skippable
+      - slot
+    CardStateEnum:
+      enum:
+      - locked
+      - needs_input
+      - calibrating
+      - active
+      - needs_review
+      type: string
+      description: |-
+        * `locked` - locked
+        * `needs_input` - needs_input
+        * `calibrating` - calibrating
+        * `active` - active
+        * `needs_review` - needs_review
     CategoryEnum:
       enum:
       - crisis
@@ -2169,6 +2458,187 @@ components:
         * `progress` - Progress
         * `commitment` - Commitment
         * `insight` - Insight
+    Feasibility:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/FeasibilityStatusEnum'
+        effort_low_h:
+          type: number
+          format: double
+        effort_likely_h:
+          type: number
+          format: double
+        effort_high_h:
+          type: number
+          format: double
+        weekly_h:
+          type: number
+          format: double
+        weeks_left:
+          type: number
+          format: double
+        adherence:
+          type: number
+          format: double
+        coverage:
+          type: number
+          format: double
+        weeks_needed:
+          type: number
+          format: double
+          nullable: true
+        weekly_h_needed:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - adherence
+      - coverage
+      - effort_high_h
+      - effort_likely_h
+      - effort_low_h
+      - status
+      - weekly_h
+      - weekly_h_needed
+      - weeks_left
+      - weeks_needed
+    FeasibilityStatusEnum:
+      enum:
+      - feasible
+      - stretch
+      - tradeoff
+      type: string
+      description: |-
+        * `feasible` - feasible
+        * `stretch` - stretch
+        * `tradeoff` - tradeoff
+    FeelingEnum:
+      enum:
+      - drifting
+      - bored
+      - capable_of_more
+      - wrong_place
+      - just_finished
+      type: string
+      description: |-
+        * `drifting` - drifting
+        * `bored` - bored
+        * `capable_of_more` - capable_of_more
+        * `wrong_place` - wrong_place
+        * `just_finished` - just_finished
+    FirstTask:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        detail:
+          type: string
+        minutes:
+          type: integer
+        due_date:
+          type: string
+          format: date
+        done:
+          type: boolean
+        fallback:
+          type: string
+          nullable: true
+        fallback_minutes:
+          type: integer
+          nullable: true
+      required:
+      - detail
+      - done
+      - due_date
+      - fallback
+      - fallback_minutes
+      - id
+      - minutes
+      - title
+    FirstTaskWhenEnum:
+      enum:
+      - now
+      - evening
+      - before_bed
+      - tomorrow_morning
+      type: string
+      description: |-
+        * `now` - now
+        * `evening` - evening
+        * `before_bed` - before_bed
+        * `tomorrow_morning` - tomorrow_morning
+    Goal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        protocol_id:
+          type: string
+          format: uuid
+        path:
+          $ref: '#/components/schemas/PathEnum'
+        statement:
+          type: string
+          nullable: true
+        horizon:
+          $ref: '#/components/schemas/GoalHorizonEnum'
+        target_date:
+          type: string
+          format: date
+        is_hypothesis:
+          type: boolean
+        weekday_minutes:
+          type: integer
+        weekend_minutes:
+          type: integer
+        day:
+          type: integer
+          description: Days since the Seed; the Seed day is 0.
+        feasibility:
+          allOf:
+          - $ref: '#/components/schemas/Feasibility'
+          nullable: true
+        first_task:
+          allOf:
+          - $ref: '#/components/schemas/FirstTask'
+          nullable: true
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Card'
+      required:
+      - cards
+      - day
+      - feasibility
+      - first_task
+      - horizon
+      - id
+      - is_hypothesis
+      - path
+      - protocol_id
+      - statement
+      - target_date
+      - weekday_minutes
+      - weekend_minutes
+    GoalHorizonEnum:
+      enum:
+      - 3m
+      - 6m
+      - 1y
+      - 2y
+      - date
+      type: string
+      description: |-
+        * `3m` - 3m
+        * `6m` - 6m
+        * `1y` - 1y
+        * `2y` - 2y
+        * `date` - date
     HorizonEnum:
       enum:
       - 2y
@@ -2204,6 +2674,18 @@ components:
       required:
       - if_cue
       - then_action
+    InputEnum:
+      enum:
+      - text
+      - chips
+      - multi_chips
+      - options
+      type: string
+      description: |-
+        * `text` - text
+        * `chips` - chips
+        * `multi_chips` - multi_chips
+        * `options` - options
     InterviewStep:
       type: object
       properties:
@@ -2238,6 +2720,30 @@ components:
       - question
       - safety
       - status
+    KeyEnum:
+      enum:
+      - goal
+      - reality
+      - tradeoffs
+      - plan
+      - daily_os
+      - knowledge
+      - character
+      - identity
+      - legacy
+      - presence
+      type: string
+      description: |-
+        * `goal` - goal
+        * `reality` - reality
+        * `tradeoffs` - tradeoffs
+        * `plan` - plan
+        * `daily_os` - daily_os
+        * `knowledge` - knowledge
+        * `character` - character
+        * `identity` - identity
+        * `legacy` - legacy
+        * `presence` - presence
     KeyResult:
       type: object
       properties:
@@ -2720,6 +3226,21 @@ components:
         * `ritual` - Ritual
         * `checkin` - Checkin
         * `streak` - Streak
+    NullEnum:
+      enum:
+      - null
+    Option:
+      type: object
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+        data:
+          nullable: true
+      required:
+      - label
+      - value
     OriginEnum:
       enum:
       - protocol
@@ -2794,6 +3315,16 @@ components:
       properties:
         done:
           type: boolean
+    PathEnum:
+      enum:
+      - architect
+      - navigator
+      - explorer
+      type: string
+      description: |-
+        * `architect` - architect
+        * `navigator` - navigator
+        * `explorer` - explorer
     PersonalityQuestion:
       type: object
       properties:
@@ -2817,6 +3348,60 @@ components:
         * `now` - now
         * `next_90_days` - next_90_days
         * `this_year` - this_year
+    Plan:
+      type: object
+      properties:
+        version:
+          type: integer
+        window_start_day:
+          type: integer
+        window_end_day:
+          type: integer
+        target_day:
+          type: integer
+        milestones:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanMilestone'
+        strategy:
+          type: string
+        assumptions:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - assumptions
+      - created_at
+      - milestones
+      - strategy
+      - target_day
+      - version
+      - window_end_day
+      - window_start_day
+    PlanMilestone:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        due_day:
+          type: integer
+        evidence:
+          type: string
+        lead_measures:
+          type: array
+          items:
+            type: string
+      required:
+      - due_day
+      - evidence
+      - id
+      - lead_measures
+      - title
     PracticeLog:
       type: object
       properties:
@@ -2885,6 +3470,13 @@ components:
       - streak
       - trait_id
       - trait_name
+    PresenceOptInRequest:
+      type: object
+      properties:
+        opt_in:
+          type: boolean
+      required:
+      - opt_in
     Prompt:
       type: object
       properties:
@@ -2984,11 +3576,13 @@ components:
       - revision
     ProtocolStatusEnum:
       enum:
+      - building
       - generating
       - ready
       - failed
       type: string
       description: |-
+        * `building` - Building
         * `generating` - Generating
         * `ready` - Ready
         * `failed` - Failed
@@ -3627,18 +4221,58 @@ components:
       - extraversion
       - openness
       - stability
+    SeedRequestRequest:
+      type: object
+      properties:
+        path:
+          $ref: '#/components/schemas/PathEnum'
+        statement:
+          type: string
+          maxLength: 200
+        direction:
+          type: string
+          maxLength: 200
+        feeling:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/FeelingEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        horizon:
+          $ref: '#/components/schemas/GoalHorizonEnum'
+        target_date:
+          type: string
+          format: date
+          nullable: true
+        weekday_minutes:
+          type: integer
+          maximum: 720
+          minimum: 5
+        weekend_minutes:
+          type: integer
+          maximum: 720
+          minimum: 0
+        first_task_when:
+          $ref: '#/components/schemas/FirstTaskWhenEnum'
+      required:
+      - first_task_when
+      - horizon
+      - path
+      - weekday_minutes
+      - weekend_minutes
     SourceEnum:
       enum:
       - checklist30
       - sprint90
       - mentor
       - user
+      - seed
       type: string
       description: |-
         * `checklist30` - Checklist 30
         * `sprint90` - Sprint 90
         * `mentor` - Mentor
         * `user` - User
+        * `seed` - Seed
     Sprint:
       type: object
       properties:

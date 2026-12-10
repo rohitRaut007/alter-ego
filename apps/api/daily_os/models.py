@@ -29,6 +29,8 @@ class TaskSource(models.TextChoices):
     SPRINT_90 = "sprint90"
     MENTOR = "mentor"
     USER = "user"
+    # The first task the Seed creates, due today (ADR 0010). Never reconciled by sync_protocol.
+    SEED = "seed"
 
 
 class TaskBlock(models.TextChoices):

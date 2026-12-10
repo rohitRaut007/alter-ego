@@ -205,6 +205,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/goals/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The goal and every card. Runs any work the cards are waiting on (drafts due today). */
+        get: operations["goals_current_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goals/current/cards/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One card, with its open question (asked now if none is open). */
+        get: operations["goals_current_cards_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goals/current/cards/{key}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Answer the card's open question. Returns the card with its next question, if any. */
+        post: operations["goals_current_cards_answer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goals/current/cards/{key}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Retry a card in `needs_review`: rebuild a failed plan or draft, or plan the next two
+         *     weeks when the window is ending.
+         */
+        post: operations["goals_current_cards_retry_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goals/current/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The current plan: milestones to the target date and the two-week task window. */
+        get: operations["goals_current_plan_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goals/current/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Opt in to (or out of) the Presence card before its day-30 unlock (Full tier). */
+        post: operations["goals_current_presence_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/interviews": {
         parameters: {
             query?: never;
@@ -716,6 +821,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/onboarding/seed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description The four Seed answers: creates the goal, a building protocol, the sprint, a first task
+         *     of ten minutes or less, and every card.
+         */
+        post: operations["onboarding_seed_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/personality": {
         parameters: {
             query?: never;
@@ -1061,8 +1186,8 @@ export interface components {
             deep_work_minutes_today: number;
             reflection_done: boolean;
             ritual: components["schemas"]["RitualState"];
-            alter_ego_name: string;
-            identity_statement: string;
+            alter_ego_name: string | null;
+            identity_statement: string | null;
         };
         /**
          * @description * `daily` - daily
@@ -1070,6 +1195,54 @@ export interface components {
          * @enum {string}
          */
         CadenceEnum: "daily" | "weekly";
+        Card: {
+            key: components["schemas"]["KeyEnum"];
+            title: string;
+            kind: components["schemas"]["CardKindEnum"];
+            state: components["schemas"]["CardStateEnum"];
+            reason: string;
+            unlocks_in_days: number | null;
+            est_minutes: number;
+            /** Format: double */
+            progress: number;
+            sections: string[];
+            question: components["schemas"]["CardQuestion"] | null;
+        };
+        CardAnswerRequestRequest: {
+            /** @description The idx of the question being answered, so a stale screen cannot answer a newer question. */
+            turn_idx: number;
+            text?: string;
+            choices?: string[];
+            /** @default false */
+            skip: boolean;
+        };
+        /**
+         * @description * `questions` - questions
+         *     * `plan` - plan
+         *     * `draft` - draft
+         * @enum {string}
+         */
+        CardKindEnum: "questions" | "plan" | "draft";
+        CardQuestion: {
+            idx: number;
+            slot: string;
+            question: string;
+            input: components["schemas"]["InputEnum"];
+            options: components["schemas"]["Option"][];
+            allow_custom: boolean;
+            skippable: boolean;
+            placeholder: string;
+            is_followup: boolean;
+        };
+        /**
+         * @description * `locked` - locked
+         *     * `needs_input` - needs_input
+         *     * `calibrating` - calibrating
+         *     * `active` - active
+         *     * `needs_review` - needs_review
+         * @enum {string}
+         */
+        CardStateEnum: "locked" | "needs_input" | "calibrating" | "active" | "needs_review";
         /**
          * @description * `crisis` - crisis
          *     * `distress` - distress
@@ -1223,6 +1396,91 @@ export interface components {
          * @enum {string}
          */
         FactKindEnum: "goal" | "fear" | "constraint" | "preference" | "progress" | "commitment" | "insight";
+        Feasibility: {
+            status: components["schemas"]["FeasibilityStatusEnum"];
+            /** Format: double */
+            effort_low_h: number;
+            /** Format: double */
+            effort_likely_h: number;
+            /** Format: double */
+            effort_high_h: number;
+            /** Format: double */
+            weekly_h: number;
+            /** Format: double */
+            weeks_left: number;
+            /** Format: double */
+            adherence: number;
+            /** Format: double */
+            coverage: number;
+            /** Format: double */
+            weeks_needed: number | null;
+            /** Format: double */
+            weekly_h_needed: number | null;
+        };
+        /**
+         * @description * `feasible` - feasible
+         *     * `stretch` - stretch
+         *     * `tradeoff` - tradeoff
+         * @enum {string}
+         */
+        FeasibilityStatusEnum: "feasible" | "stretch" | "tradeoff";
+        /**
+         * @description * `drifting` - drifting
+         *     * `bored` - bored
+         *     * `capable_of_more` - capable_of_more
+         *     * `wrong_place` - wrong_place
+         *     * `just_finished` - just_finished
+         * @enum {string}
+         */
+        FeelingEnum: "drifting" | "bored" | "capable_of_more" | "wrong_place" | "just_finished";
+        FirstTask: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            detail: string;
+            minutes: number;
+            /** Format: date */
+            due_date: string;
+            done: boolean;
+            fallback: string | null;
+            fallback_minutes: number | null;
+        };
+        /**
+         * @description * `now` - now
+         *     * `evening` - evening
+         *     * `before_bed` - before_bed
+         *     * `tomorrow_morning` - tomorrow_morning
+         * @enum {string}
+         */
+        FirstTaskWhenEnum: "now" | "evening" | "before_bed" | "tomorrow_morning";
+        Goal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            protocol_id: string;
+            path: components["schemas"]["PathEnum"];
+            statement: string | null;
+            horizon: components["schemas"]["GoalHorizonEnum"];
+            /** Format: date */
+            target_date: string;
+            is_hypothesis: boolean;
+            weekday_minutes: number;
+            weekend_minutes: number;
+            /** @description Days since the Seed; the Seed day is 0. */
+            day: number;
+            feasibility: components["schemas"]["Feasibility"] | null;
+            first_task: components["schemas"]["FirstTask"] | null;
+            cards: components["schemas"]["Card"][];
+        };
+        /**
+         * @description * `3m` - 3m
+         *     * `6m` - 6m
+         *     * `1y` - 1y
+         *     * `2y` - 2y
+         *     * `date` - date
+         * @enum {string}
+         */
+        GoalHorizonEnum: "3m" | "6m" | "1y" | "2y" | "date";
         /**
          * @description * `2y` - Two Year
          *     * `5y` - Five Year
@@ -1239,6 +1497,14 @@ export interface components {
             if_cue: string;
             then_action: string;
         };
+        /**
+         * @description * `text` - text
+         *     * `chips` - chips
+         *     * `multi_chips` - multi_chips
+         *     * `options` - options
+         * @enum {string}
+         */
+        InputEnum: "text" | "chips" | "multi_chips" | "options";
         InterviewStep: {
             /** Format: uuid */
             interview_id: string;
@@ -1251,6 +1517,20 @@ export interface components {
             done: boolean;
             safety: components["schemas"]["SafetyNotice"] | null;
         };
+        /**
+         * @description * `goal` - goal
+         *     * `reality` - reality
+         *     * `tradeoffs` - tradeoffs
+         *     * `plan` - plan
+         *     * `daily_os` - daily_os
+         *     * `knowledge` - knowledge
+         *     * `character` - character
+         *     * `identity` - identity
+         *     * `legacy` - legacy
+         *     * `presence` - presence
+         * @enum {string}
+         */
+        KeyEnum: "goal" | "reality" | "tradeoffs" | "plan" | "daily_os" | "knowledge" | "character" | "identity" | "legacy" | "presence";
         KeyResult: {
             id: string;
             label: string;
@@ -1430,6 +1710,13 @@ export interface components {
          * @enum {string}
          */
         NudgeKindEnum: "reengagement" | "ritual" | "checkin" | "streak";
+        /** @enum {unknown} */
+        NullEnum: null;
+        Option: {
+            value: string;
+            label: string;
+            data?: unknown;
+        };
         /**
          * @description * `protocol` - Protocol
          *     * `user` - User
@@ -1464,6 +1751,13 @@ export interface components {
         PatchedTaskUpdateRequest: {
             done?: boolean;
         };
+        /**
+         * @description * `architect` - architect
+         *     * `navigator` - navigator
+         *     * `explorer` - explorer
+         * @enum {string}
+         */
+        PathEnum: "architect" | "navigator" | "explorer";
         PersonalityQuestion: {
             id: string;
             text: string;
@@ -1476,6 +1770,24 @@ export interface components {
          * @enum {string}
          */
         PhaseEnum: "now" | "next_90_days" | "this_year";
+        Plan: {
+            version: number;
+            window_start_day: number;
+            window_end_day: number;
+            target_day: number;
+            milestones: components["schemas"]["PlanMilestone"][];
+            strategy: string;
+            assumptions: string[];
+            /** Format: date-time */
+            created_at: string;
+        };
+        PlanMilestone: {
+            id: string;
+            title: string;
+            due_day: number;
+            evidence: string;
+            lead_measures: string[];
+        };
         PracticeLog: {
             /** Format: uuid */
             practice_id: string;
@@ -1504,6 +1816,9 @@ export interface components {
             done_this_week: boolean;
             due_today: boolean;
             history: boolean[];
+        };
+        PresenceOptInRequest: {
+            opt_in: boolean;
         };
         Prompt: {
             key: string;
@@ -1538,12 +1853,13 @@ export interface components {
             readonly created_at: string;
         };
         /**
-         * @description * `generating` - Generating
+         * @description * `building` - Building
+         *     * `generating` - Generating
          *     * `ready` - Ready
          *     * `failed` - Failed
          * @enum {string}
          */
-        ProtocolStatusEnum: "generating" | "ready" | "failed";
+        ProtocolStatusEnum: "building" | "generating" | "ready" | "failed";
         /**
          * @description * `terms` - Terms
          *     * `privacy` - Privacy
@@ -1785,14 +2101,27 @@ export interface components {
             agreeableness: number;
             stability: number;
         };
+        SeedRequestRequest: {
+            path: components["schemas"]["PathEnum"];
+            statement?: string;
+            direction?: string;
+            feeling?: (components["schemas"]["FeelingEnum"] | components["schemas"]["NullEnum"]) | null;
+            horizon: components["schemas"]["GoalHorizonEnum"];
+            /** Format: date */
+            target_date?: string | null;
+            weekday_minutes: number;
+            weekend_minutes: number;
+            first_task_when: components["schemas"]["FirstTaskWhenEnum"];
+        };
         /**
          * @description * `checklist30` - Checklist 30
          *     * `sprint90` - Sprint 90
          *     * `mentor` - Mentor
          *     * `user` - User
+         *     * `seed` - Seed
          * @enum {string}
          */
-        SourceEnum: "checklist30" | "sprint90" | "mentor" | "user";
+        SourceEnum: "checklist30" | "sprint90" | "mentor" | "user" | "seed";
         Sprint: {
             /** Format: uuid */
             id: string;
@@ -2347,6 +2676,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeepWorkSession"];
+                };
+            };
+        };
+    };
+    goals_current_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
+                };
+            };
+        };
+    };
+    goals_current_cards_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Card"];
+                };
+            };
+        };
+    };
+    goals_current_cards_answer_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardAnswerRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CardAnswerRequestRequest"];
+                "multipart/form-data": components["schemas"]["CardAnswerRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Card"];
+                };
+            };
+        };
+    };
+    goals_current_cards_retry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Card"];
+                };
+            };
+        };
+    };
+    goals_current_plan_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    goals_current_presence_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresenceOptInRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PresenceOptInRequest"];
+                "multipart/form-data": components["schemas"]["PresenceOptInRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Card"];
                 };
             };
         };
@@ -3179,6 +3640,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Thread"];
+                };
+            };
+        };
+    };
+    onboarding_seed_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeedRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SeedRequestRequest"];
+                "multipart/form-data": components["schemas"]["SeedRequestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
                 };
             };
         };
