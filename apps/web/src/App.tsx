@@ -1,23 +1,55 @@
+import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 
 import { Spinner } from "@/components/primitives";
-import { CharacterPage } from "@/features/character/CharacterPage";
-import { DailyPage } from "@/features/daily/DailyPage";
-import { InterviewPage } from "@/features/onboarding/InterviewPage";
-import { PlanPage } from "@/features/plan/PlanPage";
-import { ProtocolPage } from "@/features/protocol/ProtocolPage";
-import { ReflectionPage } from "@/features/reflection/ReflectionPage";
-import { RitualPage } from "@/features/ritual/RitualPage";
 import { useAuth } from "@/lib/auth";
-import { AuthPage } from "@/pages/AuthPage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { KnowledgePage } from "@/pages/KnowledgePage";
-import { LandingPage } from "@/pages/LandingPage";
-import { LegacyPage } from "@/pages/LegacyPage";
-import { MentorPage } from "@/pages/MentorPage";
-import { NotFoundPage } from "@/pages/NotFoundPage";
-import { PersonalityPage } from "@/pages/PersonalityPage";
-import { SettingsPage } from "@/pages/SettingsPage";
+
+const CharacterPage = lazy(() =>
+  import("@/features/character/CharacterPage").then((m) => ({ default: m.CharacterPage })),
+);
+const DailyPage = lazy(() =>
+  import("@/features/daily/DailyPage").then((m) => ({ default: m.DailyPage })),
+);
+const InterviewPage = lazy(() =>
+  import("@/features/onboarding/InterviewPage").then((m) => ({ default: m.InterviewPage })),
+);
+const PlanPage = lazy(() =>
+  import("@/features/plan/PlanPage").then((m) => ({ default: m.PlanPage })),
+);
+const ProtocolPage = lazy(() =>
+  import("@/features/protocol/ProtocolPage").then((m) => ({ default: m.ProtocolPage })),
+);
+const ReflectionPage = lazy(() =>
+  import("@/features/reflection/ReflectionPage").then((m) => ({ default: m.ReflectionPage })),
+);
+const RitualPage = lazy(() =>
+  import("@/features/ritual/RitualPage").then((m) => ({ default: m.RitualPage })),
+);
+const AuthPage = lazy(() => import("@/pages/AuthPage").then((m) => ({ default: m.AuthPage })));
+const DashboardPage = lazy(() =>
+  import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+const KnowledgePage = lazy(() =>
+  import("@/pages/KnowledgePage").then((m) => ({ default: m.KnowledgePage })),
+);
+const LandingPage = lazy(() =>
+  import("@/pages/LandingPage").then((m) => ({ default: m.LandingPage })),
+);
+const LegacyPage = lazy(() =>
+  import("@/pages/LegacyPage").then((m) => ({ default: m.LegacyPage })),
+);
+const MentorPage = lazy(() =>
+  import("@/pages/MentorPage").then((m) => ({ default: m.MentorPage })),
+);
+const NotFoundPage = lazy(() =>
+  import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
+);
+const PersonalityPage = lazy(() =>
+  import("@/pages/PersonalityPage").then((m) => ({ default: m.PersonalityPage })),
+);
+const SettingsPage = lazy(() =>
+  import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { status } = useAuth();
@@ -35,28 +67,30 @@ const guard = (el: React.ReactNode) => <RequireAuth>{el}</RequireAuth>;
 
 export function App() {
   return (
-    <Routes>
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/auth" element={<AuthRoute />} />
-      <Route path="/login" element={<Navigate to="/auth" replace />} />
-      <Route path="/register" element={<Navigate to="/auth?mode=signup" replace />} />
+    <Suspense fallback={<Spinner label="Loading" />}>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/auth" element={<AuthRoute />} />
+        <Route path="/login" element={<Navigate to="/auth" replace />} />
+        <Route path="/register" element={<Navigate to="/auth?mode=signup" replace />} />
 
-      <Route path="/onboarding" element={guard(<InterviewPage />)} />
-      <Route path="/personality" element={guard(<PersonalityPage />)} />
-      <Route path="/dashboard" element={guard(<DashboardPage />)} />
-      <Route path="/daily" element={guard(<DailyPage />)} />
-      <Route path="/today" element={<Navigate to="/daily" replace />} />
-      <Route path="/plan" element={guard(<PlanPage />)} />
-      <Route path="/reflection" element={guard(<ReflectionPage />)} />
-      <Route path="/ritual" element={guard(<RitualPage />)} />
-      <Route path="/protocol" element={guard(<ProtocolPage />)} />
-      <Route path="/protocol/:id" element={guard(<ProtocolPage />)} />
-      <Route path="/mentor" element={guard(<MentorPage />)} />
-      <Route path="/character" element={guard(<CharacterPage />)} />
-      <Route path="/knowledge" element={guard(<KnowledgePage />)} />
-      <Route path="/legacy" element={guard(<LegacyPage />)} />
-      <Route path="/settings" element={guard(<SettingsPage />)} />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+        <Route path="/onboarding" element={guard(<InterviewPage />)} />
+        <Route path="/personality" element={guard(<PersonalityPage />)} />
+        <Route path="/dashboard" element={guard(<DashboardPage />)} />
+        <Route path="/daily" element={guard(<DailyPage />)} />
+        <Route path="/today" element={<Navigate to="/daily" replace />} />
+        <Route path="/plan" element={guard(<PlanPage />)} />
+        <Route path="/reflection" element={guard(<ReflectionPage />)} />
+        <Route path="/ritual" element={guard(<RitualPage />)} />
+        <Route path="/protocol" element={guard(<ProtocolPage />)} />
+        <Route path="/protocol/:id" element={guard(<ProtocolPage />)} />
+        <Route path="/mentor" element={guard(<MentorPage />)} />
+        <Route path="/character" element={guard(<CharacterPage />)} />
+        <Route path="/knowledge" element={guard(<KnowledgePage />)} />
+        <Route path="/legacy" element={guard(<LegacyPage />)} />
+        <Route path="/settings" element={guard(<SettingsPage />)} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
   );
 }

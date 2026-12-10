@@ -1,5 +1,8 @@
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
+
+// Routes are code-split, so the first render of a page waits for its chunk to load.
+configure({ asyncUtilTimeout: 8000 });
 
 // jsdom gaps used by the UI libraries.
 class ResizeObserverStub {
